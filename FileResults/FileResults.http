@@ -1,0 +1,107 @@
+@HostAddress = http://localhost:5255
+
+### OpenAPI document - check metadata differences
+GET {{HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+### --- Basic file download (with .Produces() OpenAPI metadata) ---
+###
+
+### Download a PNG image
+GET {{HostAddress}}/download
+Accept: image/png
+
+###
+### --- Stream-based file download ---
+###
+
+### Download from a stream
+GET {{HostAddress}}/stream-download
+Accept: application/octet-stream
+
+###
+### --- Endpoint without OpenAPI metadata (bare 200 in OpenAPI doc) ---
+###
+
+### No .Produces() metadata - still works at runtime
+GET {{HostAddress}}/no-metadata
+
+###
+### --- Range requests and conditional responses ---
+###
+
+### Full request - returns 200 OK with ETag and Last-Modified headers
+GET {{HostAddress}}/video/demo
+
+###
+
+### Range request - returns 206 Partial Content with first 10 bytes
+GET {{HostAddress}}/video/demo
+Range: bytes=0-9
+
+###
+
+### Range request - returns 206 Partial Content with bytes 5-14
+GET {{HostAddress}}/video/demo
+Range: bytes=5-14
+
+###
+
+### Invalid range - returns 416 Range Not Satisfiable
+GET {{HostAddress}}/video/demo
+Range: bytes=9999-10000
+
+###
+
+### Conditional request with If-None-Match (matching ETag) - returns 304 Not Modified
+# First make a request to /video/demo to get the ETag value, then paste it below:
+GET {{HostAddress}}/video/demo
+If-None-Match: "{{etag}}"
+
+###
+
+### Conditional request with If-None-Match (non-matching ETag) - returns 200 OK
+GET {{HostAddress}}/video/demo
+If-None-Match: "non-matching-etag-value"
+
+###
+
+### Conditional request with If-Modified-Since (file not modified) - returns 304
+GET {{HostAddress}}/video/demo
+If-Modified-Since: Mon, 16 Jun 2025 00:00:00 GMT
+
+###
+
+### Conditional request with If-Modified-Since (file was modified after) - returns 200
+GET {{HostAddress}}/video/demo
+If-Modified-Since: Sat, 14 Jun 2025 00:00:00 GMT
+
+###
+
+### Conditional range request with If-Range (matching ETag) - returns 206 Partial Content
+# Use the ETag from a prior /video/demo response:
+GET {{HostAddress}}/video/demo
+If-Range: "{{etag}}"
+Range: bytes=0-9
+
+###
+
+### Conditional range request with If-Range (non-matching ETag) - returns full 200 OK
+GET {{HostAddress}}/video/demo
+If-Range: "stale-etag-value"
+Range: bytes=0-9
+
+###
+### --- Controller-based file endpoints ---
+###
+
+### Controller: FileContentResult with [Produces] attribute
+GET {{HostAddress}}/Files/content
+Accept: application/octet-stream
+
+###
+
+### Controller: FileStreamResult
+GET {{HostAddress}}/Files/stream
+Accept: application/octet-stream
