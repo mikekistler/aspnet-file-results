@@ -1,23 +1,28 @@
 const vscode = require('vscode');
 
 exports.activate = function (context) {
-  // Register a DocumentLinkProvider so Ctrl+click on <xref:...> in the editor works
+  // Register a DocumentLinkProvider that resolves xref: URIs to learn.microsoft.com
   const linkProvider = vscode.languages.registerDocumentLinkProvider(
     { language: 'markdown' },
     {
       provideDocumentLinks(document) {
         const links = [];
         const text = document.getText();
-        const regex = /<xref:([^>]+)>/g;
+
+        // Match any xref:... URI (whether bare in <xref:...> or inside parens in [text](xref:...))
+        const xrefRegex = /xref:([^)>\s]+)/g;
         let match;
-        while ((match = regex.exec(text)) !== null) {
+        while ((match = xrefRegex.exec(text)) !== null) {
           const fqn = match[1].replace(/(%2A|\*)$/, '');
           const url = `https://learn.microsoft.com/dotnet/api/${fqn.toLowerCase()}`;
           const startPos = document.positionAt(match.index);
           const endPos = document.positionAt(match.index + match[0].length);
           const range = new vscode.Range(startPos, endPos);
-          links.push(new vscode.DocumentLink(range, vscode.Uri.parse(url)));
+          const link = new vscode.DocumentLink(range, vscode.Uri.parse(url));
+          link.tooltip = url;
+          links.push(link);
         }
+
         return links;
       }
     }
@@ -27,6 +32,7 @@ exports.activate = function (context) {
   // Also extend the markdown preview
   return {
     extendMarkdownIt(md) {
+      // Handle bare <xref:...> before the autolink rule
       md.inline.ruler.before('autolink', 'xref', function (state, silent) {
         const start = state.pos;
 
@@ -55,6 +61,23 @@ exports.activate = function (context) {
         state.pos += match[0].length;
         return true;
       });
+
+      // Resolve xref: hrefs in [text](xref:...) links for the preview
+      const defaultLinkOpen = md.renderer.rules.link_open ||
+        function (tokens, idx, options, env, self) { return self.renderToken(tokens, idx, options); };
+
+      md.renderer.rules.link_open = function (tokens, idx, options, env, self) {
+        const hrefIndex = tokens[idx].attrIndex('href');
+        if (hrefIndex >= 0) {
+          const href = tokens[idx].attrs[hrefIndex][1];
+          const match = href.match(/^xref:(.+)$/);
+          if (match) {
+            const fqn = match[1].replace(/(%2A|\*)$/, '');
+            tokens[idx].attrs[hrefIndex][1] = `https://learn.microsoft.com/dotnet/api/${fqn.toLowerCase()}`;
+          }
+        }
+        return defaultLinkOpen(tokens, idx, options, env, self);
+      };
 
       return md;
     }
