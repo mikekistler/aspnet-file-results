@@ -1,0 +1,15 @@
+{
+  "name": "xref-links",
+  "displayName": "Xref Links",
+  "description": "Resolves <xref:...> links in Markdown to clickable links to learn.microsoft.com",
+  "version": "0.0.1",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.70.0"
+  },
+  "activationEvents": [],
+  "contributes": {
+    "markdown.markdownItPlugins": true
+  },
+  "main": "./index.js"
+}

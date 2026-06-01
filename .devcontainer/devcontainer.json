@@ -20,7 +20,10 @@
 	// Use 'postCreateCommand' to run commands after the container is created.
 	// "postCreateCommand": "dotnet restore",
 	// PROMPT_DIRTRIM will show only the last 1 directory in the path.
-	,"postCreateCommand": "echo 'export PROMPT_DIRTRIM=1' >> ~/.bashrc"
+	,"postCreateCommand": {
+		"prompt": "echo 'export PROMPT_DIRTRIM=1' >> ~/.bashrc",
+		"xref-preview": "ln -sf /workspaces/aspnet-file-results/.vscode/xref-links ~/.vscode-server/extensions/xref-links"
+	}
 
 	// Configure tool-specific properties.
 	// "customizations": {},
@@ -28,9 +31,9 @@
 		"vscode": {
 			"extensions": [
 				"ms-dotnettools.csdevkit",
-				"humao.rest-client",
 				"42Crunch.vscode-openapi",
-				"stoplight.spectral"
+				"stoplight.spectral",
+				"rangav.vscode-thunder-client"
 			]
 		}
 	}
