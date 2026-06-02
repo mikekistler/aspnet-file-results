@@ -29,13 +29,13 @@ public class FilesController : ControllerBase
         return File(pdf, "application/pdf", "report.pdf");
     }
 
-    // Controller-based file result with [Produces] for OpenAPI metadata (from README)
-    [HttpGet("content")]
-    [Produces("application/octet-stream")]
-    public FileContentResult GetFileContent()
+    // With [Produces] — OpenAPI shows the content type in the response
+    [HttpGet("report-with-metadata")]
+    [Produces("application/pdf")]
+    public FileContentResult ReportWithMetadata()
     {
-        var bytes = System.Text.Encoding.UTF8.GetBytes("Hello, World!");
-        return File(bytes, "application/octet-stream", "hello.txt");
+        byte[] pdf = GenerateReport();
+        return File(pdf, "application/pdf", "report.pdf");
     }
 
     // FileStreamResult - returns a Stream as a file download

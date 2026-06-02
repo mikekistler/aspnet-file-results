@@ -29,6 +29,15 @@ public static class FileEndpoints
             return TypedResults.File(stream, "text/plain", "stream.txt");
         });
 
+        // --- Example 4: OpenAPI metadata ---
+
+        app.MapGet("/report-with-metadata", () =>
+        {
+            byte[] pdf = GenerateReport();
+            return TypedResults.File(pdf, "application/pdf", "report.pdf");
+        })
+        .Produces<byte[]>(StatusCodes.Status200OK, "application/pdf");
+
         // --- Example 3: Range requests and conditional responses (from README) ---
 
         app.MapGet("/video/{id}", (string id) =>
@@ -45,14 +54,6 @@ public static class FileEndpoints
                 entityTag: etag);
         })
         .Produces<byte[]>(StatusCodes.Status200OK, "video/mp4");
-
-        // --- Example 4: Without .Produces() — demonstrates bare OpenAPI output ---
-
-        app.MapGet("/no-metadata", () =>
-        {
-            byte[] data = System.Text.Encoding.UTF8.GetBytes("No OpenAPI content metadata");
-            return TypedResults.File(data, MediaTypeNames.Text.Plain);
-        });
     }
 
     private static (byte[] bytes, DateTimeOffset lastWriteTime) GetVideo(string id)

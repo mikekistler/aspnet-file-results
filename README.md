@@ -108,6 +108,62 @@ The `contentType` parameter sets the `Content-Type` response header. The `fileDo
 
 Separate overloads accept a `Stream` instead of a byte array, with the same `contentType` and `fileDownloadName` parameters. This avoids buffering the entire file in memory, which is preferable for large files or content read from disk or a database. The framework disposes the stream automatically after writing the response.
 
+### OpenAPI metadata for file endpoints
+
+File result types don't automatically contribute response metadata to the generated OpenAPI document. The content type for file results is a runtime parameter, not a type-level property, so the static metadata system can't determine it from the return type alone. Without explicit metadata, the generated OpenAPI document shows only a bare 200 response with no `content` entry:
+
+```json
+"200": {
+  "description": "OK"
+}
+```
+
+To get a proper response description, add metadata explicitly.
+
+**Minimal API** -- use the [`Produces<TResponse>()`](xref:Microsoft.AspNetCore.Http.OpenApiRouteHandlerBuilderExtensions.Produces) extension method to declare the response content type:
+
+```csharp
+app.MapGet("/report-with-metadata", () =>
+{
+    byte[] pdf = GenerateReport();
+    return TypedResults.File(pdf, "application/pdf", "report.pdf");
+})
+.Produces<byte[]>(StatusCodes.Status200OK, "application/pdf");
+```
+
+> [!IMPORTANT]
+> You must provide a non-null response type (such as `byte[]`) in the `.Produces()` call. If the response type is `null`, the OpenAPI generator doesn't create a `content` entry even when a content type is specified. The generic form `.Produces<byte[]>(...)` is the simplest way to ensure this.
+
+**Controller** -- use the [`[Produces]`] attribute:
+
+[`[Produces]`]: https://learn.microsoft.com/aspnet/core/web-api/advanced/formatting#the-produces-filter
+
+```csharp
+[HttpGet("report-with-metadata")]
+[Produces("application/pdf")]
+public FileContentResult ReportWithMetadata()
+{
+    byte[] pdf = GenerateReport();
+    return File(pdf, "application/pdf", "report.pdf");
+}
+```
+
+With this metadata in place, the OpenAPI document includes the content type in the response:
+
+```json
+"200": {
+  "description": "OK",
+  "content": {
+    "application/pdf": {
+      "schema": {
+        "type": "string",
+        "format": "byte"
+      }
+    }
+  }
+}
+```
+
 ### Range requests and conditional responses
 
 File results support HTTP range requests and conditional responses when the appropriate parameters are provided. This enables scenarios like resumable downloads and bandwidth-efficient cache validation. The parameters are the same across both Minimal APIs and controllers:
@@ -179,44 +235,6 @@ When the framework receives a request for an endpoint that returns a file result
 This logic is handled internally by the framework. You don't need to parse range headers or implement conditional response logic yourself.
 
 In Minimal APIs, the framework calls [`ExecuteAsync`](xref:Microsoft.AspNetCore.Http.IResult.ExecuteAsync%2A) on the result object. In controllers, the framework calls [`ExecuteResultAsync`](xref:Microsoft.AspNetCore.Mvc.FileResult.ExecuteResultAsync%2A) on the `FileResult`, but the underlying behavior is the same.
-
-### OpenAPI metadata for file endpoints
-
-File result types don't automatically contribute response metadata to the generated OpenAPI document. The content type for file results is a runtime parameter, not a type-level property, so the static metadata system can't determine it from the return type alone. Without explicit metadata, the generated OpenAPI document shows only a bare 200 response with no `content` entry:
-
-```json
-"200": {
-  "description": "OK"
-}
-```
-
-**Minimal API** &mdash; use the `.Produces()` extension method to declare the response type and content type:
-
-```csharp
-app.MapGet("/download", () =>
-{
-    byte[] imageBytes = GetImageBytes();
-    return TypedResults.File(imageBytes, "image/png", "photo.png");
-})
-.Produces<byte[]>(StatusCodes.Status200OK, "image/png");
-```
-
-> [!IMPORTANT]
-> You must provide a non-null response type (such as `byte[]`) in the `.Produces()` call. If the response type is `null`, the OpenAPI generator doesn't create a `content` entry even when a content type is specified. The generic form `.Produces<byte[]>(...)` is the simplest way to ensure this.
-
-**Controller** &mdash; use the [`[Produces]`] attribute:
-
-[`[Produces]`]: https://learn.microsoft.com/aspnet/core/web-api/advanced/formatting#the-produces-filter
-
-```csharp
-[HttpGet("content")]
-[Produces("application/octet-stream")]
-public FileContentResult GetFileContent()
-{
-    var bytes = Encoding.UTF8.GetBytes("Hello, World!");
-    return File(bytes, "application/octet-stream", "hello.txt");
-}
-```
 
 ### Benefits of file result helpers
 

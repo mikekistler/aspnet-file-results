@@ -39,11 +39,18 @@ GET {{HostAddress}}/Files/stream
 
 
 ###
-### --- Endpoint without OpenAPI metadata (bare 200 in OpenAPI doc) ---
+### --- OpenAPI metadata ---
 ###
 
-### No .Produces() metadata - still works at runtime
-GET {{HostAddress}}/no-metadata
+### Report with OpenAPI metadata
+
+# --- Minimal APIs ---
+GET {{HostAddress}}/report-with-metadata
+
+###
+
+# --- Controllers ---
+GET {{HostAddress}}/Files/report-with-metadata
 
 ###
 ### --- Range requests and conditional responses ---
