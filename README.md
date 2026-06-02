@@ -77,7 +77,34 @@ public VirtualFileResult Download()
 }
 ```
 
-In the Minimal API version, `Results.File` accepts a virtual path and defaults the content type to `application/octet-stream` when none is specified. In the controller version, the `File()` helper requires an explicit content type and returns a [`VirtualFileResult`](xref:Microsoft.AspNetCore.Mvc.VirtualFileResult) that resolves the path relative to `wwwroot`. Neither approach infers the content type from the file extension -- to serve the file with the correct MIME type, pass the `contentType` parameter explicitly. Both approaches include a `Last-modified` header set to the current date and time when no `lastModified` parameter is provided.
+In the Minimal API version, `Results.File` accepts a virtual path and defaults the content type to `application/octet-stream` when none is specified. In the controller version, the `File()` helper requires an explicit content type and returns a [`VirtualFileResult`](xref:Microsoft.AspNetCore.Mvc.VirtualFileResult) that resolves the path relative to `wwwroot`. Neither approach infers the content type from the file extension -- to serve the file with the correct MIME type, pass the `contentType` parameter explicitly. Both approaches include a `Last-modified` header set to the current date and time when no `lastModified` parameter is provided. A `fileDownloadName` parameter can also be passed to add a `Content-Disposition: attachment` header, which prompts the browser to save the response as a file with the given name.
+
+### Returning byte content directly
+
+When the file content is generated or loaded in memory, pass a byte array directly. This approach is typical for dynamically generated content like reports or exports. Specify `contentType` to set the `Content-Type` header and `fileDownloadName` to set the `Content-Disposition` header so the browser downloads the response as a file with the given name.
+
+**Minimal API:**
+
+```csharp
+app.MapGet("/report", () =>
+{
+    byte[] pdf = GenerateReport();
+    return TypedResults.File(pdf, "application/pdf", "report.pdf");
+});
+```
+
+**Controller:**
+
+```csharp
+[HttpGet("report")]
+public FileContentResult Report()
+{
+    byte[] pdf = GenerateReport();
+    return File(pdf, "application/pdf", "report.pdf");
+}
+```
+
+The `contentType` parameter sets the `Content-Type` response header. The `fileDownloadName` parameter adds a `Content-Disposition: attachment; filename="report.pdf"` header, which tells the browser to save the response as a file rather than displaying it inline.
 
 ### Range requests and conditional responses
 

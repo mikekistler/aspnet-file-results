@@ -5,18 +5,26 @@
 GET {{HostAddress}}/openapi/v1.json
 Accept: application/json
 
-###
-### --- Minimal APIs ---
-###
-
 ### Basic file download
 
+# --- Minimal APIs ---
 GET {{HostAddress}}/download
 
 ###
 
-### Controller: Download a file from wwwroot
+# --- Controllers ---
 GET {{HostAddress}}/Files/download
+
+
+### Returning content directly
+
+# --- Minimal APIs ---
+GET {{HostAddress}}/report
+
+###
+
+# --- Controllers ---
+GET {{HostAddress}}/Files/report
 
 
 ###

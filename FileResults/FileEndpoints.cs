@@ -12,7 +12,15 @@ public static class FileEndpoints
 
         app.MapGet("/download", () => Results.File("data.bin"));
 
-        // --- Example 2: Range requests and conditional responses (from README) ---
+        // --- Example 2: Returning byte content directly ---
+
+        app.MapGet("/report", () =>
+        {
+            byte[] pdf = GenerateReport();
+            return TypedResults.File(pdf, "application/pdf", "report.pdf");
+        });
+
+        // --- Example 3: Range requests and conditional responses (from README) ---
 
         app.MapGet("/video/{id}", (string id) =>
         {
@@ -54,5 +62,11 @@ public static class FileEndpoints
         var bytes = System.Text.Encoding.UTF8.GetBytes(content);
         var lastWriteTime = new DateTimeOffset(2025, 6, 15, 10, 30, 0, TimeSpan.Zero);
         return (bytes, lastWriteTime);
+    }
+
+    private static byte[] GenerateReport()
+    {
+        // Simulated PDF content for demonstration
+        return System.Text.Encoding.UTF8.GetBytes("%PDF-1.4 simulated report content");
     }
 }

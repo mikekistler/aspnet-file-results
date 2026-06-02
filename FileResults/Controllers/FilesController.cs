@@ -21,6 +21,14 @@ public class FilesController : ControllerBase
         return File("data.bin", "application/octet-stream");
     }
 
+    // Returning byte content directly
+    [HttpGet("report")]
+    public FileContentResult Report()
+    {
+        byte[] pdf = GenerateReport();
+        return File(pdf, "application/pdf", "report.pdf");
+    }
+
     // Controller-based file result with [Produces] for OpenAPI metadata (from README)
     [HttpGet("content")]
     [Produces("application/octet-stream")]
@@ -38,5 +46,11 @@ public class FilesController : ControllerBase
         var filePath = Path.Combine(_env.ContentRootPath, "Data", "document.txt");
         var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read);
         return File(stream, MediaTypeNames.Application.Octet, "document.txt");
+    }
+
+    private static byte[] GenerateReport()
+    {
+        // Simulated PDF content for demonstration
+        return System.Text.Encoding.UTF8.GetBytes("%PDF-1.4 simulated report content");
     }
 }
