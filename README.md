@@ -106,6 +106,8 @@ public FileContentResult Report()
 
 The `contentType` parameter sets the `Content-Type` response header. The `fileDownloadName` parameter adds a `Content-Disposition: attachment; filename="report.pdf"` header, which tells the browser to save the response as a file rather than displaying it inline.
 
+Separate overloads accept a `Stream` instead of a byte array, with the same `contentType` and `fileDownloadName` parameters. This avoids buffering the entire file in memory, which is preferable for large files or content read from disk or a database. The framework disposes the stream automatically after writing the response.
+
 ### Range requests and conditional responses
 
 File results support HTTP range requests and conditional responses when the appropriate parameters are provided. This enables scenarios like resumable downloads and bandwidth-efficient cache validation. The parameters are the same across both Minimal APIs and controllers:

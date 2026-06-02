@@ -20,6 +20,15 @@ public static class FileEndpoints
             return TypedResults.File(pdf, "application/pdf", "report.pdf");
         });
 
+        // --- Example 3: Stream-based file result ---
+
+        app.MapGet("/stream", (IWebHostEnvironment env) =>
+        {
+            var path = Path.Combine(env.ContentRootPath, "Data", "stream.txt");
+            var stream = new FileStream(path, FileMode.Open, FileAccess.Read);
+            return TypedResults.File(stream, "text/plain", "stream.txt");
+        });
+
         // --- Example 3: Range requests and conditional responses (from README) ---
 
         app.MapGet("/video/{id}", (string id) =>
@@ -36,15 +45,6 @@ public static class FileEndpoints
                 entityTag: etag);
         })
         .Produces<byte[]>(StatusCodes.Status200OK, "video/mp4");
-
-        // --- Example 3: Stream-based file result ---
-
-        app.MapGet("/stream-download", () =>
-        {
-            var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("Hello from a stream!"));
-            return TypedResults.File(stream, MediaTypeNames.Application.Octet, "hello.txt");
-        })
-        .Produces<byte[]>(StatusCodes.Status200OK, MediaTypeNames.Application.Octet);
 
         // --- Example 4: Without .Produces() — demonstrates bare OpenAPI output ---
 

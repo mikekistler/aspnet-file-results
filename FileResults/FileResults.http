@@ -27,13 +27,16 @@ GET {{HostAddress}}/report
 GET {{HostAddress}}/Files/report
 
 
-###
-### --- Stream-based file download ---
+### Stream content
+
+# --- Minimal APIs ---
+GET {{HostAddress}}/stream
+
 ###
 
-### Download from a stream
-GET {{HostAddress}}/stream-download
-Accept: application/octet-stream
+# --- Controllers ---
+GET {{HostAddress}}/Files/stream
+
 
 ###
 ### --- Endpoint without OpenAPI metadata (bare 200 in OpenAPI doc) ---

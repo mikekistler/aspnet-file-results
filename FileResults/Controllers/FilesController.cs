@@ -40,12 +40,11 @@ public class FilesController : ControllerBase
 
     // FileStreamResult - returns a Stream as a file download
     [HttpGet("stream")]
-    [Produces(MediaTypeNames.Application.Octet)]
     public FileStreamResult GetFileStream()
     {
-        var filePath = Path.Combine(_env.ContentRootPath, "Data", "document.txt");
-        var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read);
-        return File(stream, MediaTypeNames.Application.Octet, "document.txt");
+        var path = Path.Combine(_env.ContentRootPath, "Data", "stream.txt");
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read);
+        return File(stream, "text/plain", "stream.txt");
     }
 
     private static byte[] GenerateReport()
