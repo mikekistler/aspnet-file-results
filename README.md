@@ -55,28 +55,29 @@ flowchart LR
     E --> F
     F --> G["Sets headers, evaluates<br/>conditions, writes response"]
 ```
-The following example returns a PNG image as a file download.
+The following examples demonstrate common file result scenarios. Each shows both the Minimal API and controller approach.
+
+### Serving a file from the web root
+
+The simplest use of a file result is serving a static file by its virtual path (relative to `wwwroot`).
 
 **Minimal API:**
 
 ```csharp
-app.MapGet("/download", () =>
-{
-    byte[] imageBytes = GetImageBytes();
-    return TypedResults.File(imageBytes, "image/png", "photo.png");
-});
+app.MapGet("/download", () => Results.File("data.bin"));
 ```
 
 **Controller:**
 
 ```csharp
 [HttpGet("download")]
-public IActionResult Download()
+public VirtualFileResult Download()
 {
-    byte[] imageBytes = GetImageBytes();
-    return File(imageBytes, "image/png", "photo.png");
+    return File("data.bin", "application/octet-stream");
 }
 ```
+
+In the Minimal API version, `Results.File` accepts a virtual path and defaults the content type to `application/octet-stream` when none is specified. In the controller version, the `File()` helper requires an explicit content type and returns a [`VirtualFileResult`](xref:Microsoft.AspNetCore.Mvc.VirtualFileResult) that resolves the path relative to `wwwroot`. Neither approach infers the content type from the file extension -- to serve the file with the correct MIME type, pass the `contentType` parameter explicitly. Both approaches include a `Last-modified` header set to the current date and time when no `lastModified` parameter is provided.
 
 ### Range requests and conditional responses
 

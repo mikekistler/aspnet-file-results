@@ -14,6 +14,13 @@ public class FilesController : ControllerBase
         _env = env;
     }
 
+    // Basic file download (equivalent to Results.File("data.bin") in Minimal APIs)
+    [HttpGet("download")]
+    public VirtualFileResult Download()
+    {
+        return File("data.bin", "application/octet-stream");
+    }
+
     // Controller-based file result with [Produces] for OpenAPI metadata (from README)
     [HttpGet("content")]
     [Produces("application/octet-stream")]

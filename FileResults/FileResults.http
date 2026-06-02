@@ -1,16 +1,23 @@
 @HostAddress = http://localhost:5255
 
-### OpenAPI document - check metadata differences
+### OpenAPI document
+
 GET {{HostAddress}}/openapi/v1.json
 Accept: application/json
 
 ###
-### --- Basic file download (with .Produces() OpenAPI metadata) ---
+### --- Minimal APIs ---
 ###
 
-### Download a PNG image
+### Basic file download
+
 GET {{HostAddress}}/download
-Accept: image/png
+
+###
+
+### Controller: Download a file from wwwroot
+GET {{HostAddress}}/Files/download
+
 
 ###
 ### --- Stream-based file download ---
