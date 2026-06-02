@@ -33,8 +33,11 @@
 				"ms-dotnettools.csdevkit",
 				"42Crunch.vscode-openapi",
 				"stoplight.spectral",
-				"rangav.vscode-thunder-client"
-			]
+				"anweber.vscode-httpyac"
+			],
+			"settings": {
+				"httpyac.responseView": "full"
+			}
 		}
 	}
 
