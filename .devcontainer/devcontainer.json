@@ -36,7 +36,8 @@
 				"anweber.vscode-httpyac"
 			],
 			"settings": {
-				"httpyac.responseView": "full"
+				"httpyac.responseView": "full",
+				"httpyac.responseViewMode": "reuse"
 			}
 		}
 	}
