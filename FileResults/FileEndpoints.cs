@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Net.Http.Headers;
 using System.Net.Mime;
 using System.Security.Cryptography;
@@ -37,6 +38,14 @@ public static class FileEndpoints
             return TypedResults.File(pdf, "application/pdf", "report.pdf");
         })
         .Produces<byte[]>(StatusCodes.Status200OK, "application/pdf");
+
+        app.MapGet("/stream-with-metadata", (IWebHostEnvironment env) =>
+        {
+            var path = Path.Combine(env.ContentRootPath, "Data", "stream.txt");
+            var stream = new FileStream(path, FileMode.Open, FileAccess.Read);
+            return TypedResults.File(stream, "text/plain", "stream.txt");
+        })
+        .Produces<FileStream>(StatusCodes.Status200OK, "text/plain");
 
         // --- Example 3: Range requests and conditional responses (from README) ---
 

@@ -1,11 +1,22 @@
 # aspnet-file-results
 
-## File response results
+## File result return values
 
-An HTTP response that serves file-like content typically specifies a content type in the `Content-Type` header
-and an optional file name in the `Content-Disposition` header.
+When an API endpoint returns content other than JSON, or supports HTTP protocol features like conditional or range requests,
+ASP.NET Core provides result types that handle the necessary HTTP protocol details for you.
+These helpers are available for both Minimal APIs and controller-based APIs.
+These helpers use the term "file results", but provide functionality that can be useful more broadly than just files on disk.
 
-The HTTP protocol also includes support for [conditional requests] and [range requests], and these are commonly used for serving "file-like" results. These features aren't limited to file downloads -- they apply broadly across HTTP -- but ASP.NET Core's built-in helpers for them are grouped under the name "file results."
+To use these helpers, the API endpoint creates and returns a file result object.
+The file result encapsulates the content to be sent, the content type, and any additional parameters like a download file name.
+For Minimal APIs, the file result object implements the `IResult` interface, and the framework calls
+`IResult.ExecuteAsync(HttpContext)` on the result object to write the response.
+For controllers, the file result object inherits from `FileResult`, and the framework calls
+`FileResult.ExecuteResultAsync(ActionContext)` to write the response.
+
+The helper sets the `Content-Type` header and, when a file name is provided, the `Content-Disposition` header.
+
+The file result helpers also handle [conditional requests] and [range requests].
 
 [conditional requests]: https://httpwg.org/specs/rfc9110.html#conditional.requests
 [range requests]: https://httpwg.org/specs/rfc9110.html#range.requests
@@ -15,19 +26,11 @@ The HTTP protocol also includes support for [conditional requests] and [range re
 - **Cache validation** (`If-None-Match`, `If-Modified-Since`) -- The client asks "has this changed?" If not, the server responds with `304 Not Modified` and no body, saving bandwidth.
 - **Preconditions** (`If-Match`, `If-Unmodified-Since`) -- The client asks "is this still the version I expect?" If not, the server responds with `412 Precondition Failed` and no body, preventing lost updates.
 
+The caller provides the current state of the resource (ETag or last modified date), and the helper determines whether to send a response body at all--returning `304 Not Modified` or `412 Precondition Failed` as appropriate.
+
 **Range requests** allow clients to request only a portion of a file rather than the entire content. A client sends a `Range` header specifying byte offsets, and the server responds with `206 Partial Content` containing just those bytes. This enables resumable downloads, parallel chunked downloads, and efficient seeking in media players.
 
 Range requests can also be conditional: the client sends an `If-Range` header containing an ETag or date alongside the `Range` header, and the server returns the partial content only if the resource hasn't changed since then. If it has changed, the server ignores the range and returns the full resource instead.
-
-Note that the ETag in a range response always identifies the whole resource, not just the bytes in the partial response.
-
-### Overview of file results in ASP.NET Core
-
-ASP.NET Core provides file result helpers for both Minimal APIs and controller-based APIs. The caller provides the resource content and specifies a content type and an optional file download name. The helper sets the `Content-Type` header and, when a file name is provided, the `Content-Disposition` header.
-
-The file result helpers also handle conditional requests. The caller provides the current state of the resource (ETag or last modified date), and the helper determines whether to send a response body at all--returning `304 Not Modified` or `412 Precondition Failed` as appropriate.
-
-And file result helpers can handle range requests. The caller provides the entire resource content, and the helper determines which byte range to send based on the `Range` header.
 
 In Minimal APIs, use the [`TypedResults.File`](xref:Microsoft.AspNetCore.Http.TypedResults.File%2A) and [`TypedResults.Bytes`](xref:Microsoft.AspNetCore.Http.TypedResults.Bytes%2A) methods. In controllers, use the [`ControllerBase.File`](xref:Microsoft.AspNetCore.Mvc.ControllerBase.File%2A) helper method (inherited from `ControllerBase`).
 
@@ -134,9 +137,7 @@ app.MapGet("/report-with-metadata", () =>
 > [!IMPORTANT]
 > You must provide a non-null response type (such as `byte[]`) in the `.Produces()` call. If the response type is `null`, the OpenAPI generator doesn't create a `content` entry even when a content type is specified. The generic form `.Produces<byte[]>(...)` is the simplest way to ensure this.
 
-**Controller** -- use the [`[Produces]`] attribute:
-
-[`[Produces]`]: https://learn.microsoft.com/aspnet/core/web-api/advanced/formatting#the-produces-filter
+**Controller** -- use the [`[Produces]`](xref:Microsoft.AspNetCore.Mvc.ProducesAttribute) attribute:
 
 ```csharp
 [HttpGet("report-with-metadata")]

@@ -38,11 +38,7 @@ GET {{HostAddress}}/stream
 GET {{HostAddress}}/Files/stream
 
 
-###
-### --- OpenAPI metadata ---
-###
-
-### Report with OpenAPI metadata
+### Content with OpenAPI metadata
 
 # --- Minimal APIs ---
 GET {{HostAddress}}/report-with-metadata
@@ -51,6 +47,18 @@ GET {{HostAddress}}/report-with-metadata
 
 # --- Controllers ---
 GET {{HostAddress}}/Files/report-with-metadata
+
+###
+
+### Stream with OpenAPI metadata
+
+# --- Minimal APIs ---
+GET {{HostAddress}}/stream-with-metadata
+
+###
+
+# --- Controllers ---
+GET {{HostAddress}}/Files/stream-with-metadata
 
 ###
 ### --- Range requests and conditional responses ---

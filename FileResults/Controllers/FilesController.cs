@@ -47,6 +47,16 @@ public class FilesController : ControllerBase
         return File(stream, "text/plain", "stream.txt");
     }
 
+    // FileStreamResult with [Produces] for OpenAPI metadata
+    [HttpGet("stream-with-metadata")]
+    [Produces("text/plain")]
+    public FileStreamResult GetFileStreamWithMetadata()
+    {
+        var path = Path.Combine(_env.ContentRootPath, "Data", "stream.txt");
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read);
+        return File(stream, "text/plain", "stream.txt");
+    }
+
     private static byte[] GenerateReport()
     {
         // Simulated PDF content for demonstration
