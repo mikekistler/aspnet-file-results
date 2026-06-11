@@ -5,64 +5,30 @@
 GET {{HostAddress}}/openapi/v1.json
 Accept: application/json
 
-### Basic file download
+### Examples of different File result types
 
 # --- Minimal APIs ---
-GET {{HostAddress}}/download
 
-###
-
-# --- Controllers ---
-GET {{HostAddress}}/Files/download
-
-
-### Returning content directly
-
-# --- Minimal APIs ---
 GET {{HostAddress}}/report
 
 ###
 
-# --- Controllers ---
+GET {{HostAddress}}/download
+
+
+### --- Controllers ---
+
 GET {{HostAddress}}/Files/report
 
-
-### Stream content
-
-# --- Minimal APIs ---
-GET {{HostAddress}}/stream
-
 ###
 
-# --- Controllers ---
-GET {{HostAddress}}/Files/stream
+GET {{HostAddress}}/Files/download
 
+### --- OpenAPI Metadata ---
 
-### Content with OpenAPI metadata
+### --- Conditional requests ---
 
-# --- Minimal APIs ---
-GET {{HostAddress}}/report-with-metadata
-
-###
-
-# --- Controllers ---
-GET {{HostAddress}}/Files/report-with-metadata
-
-###
-
-### Stream with OpenAPI metadata
-
-# --- Minimal APIs ---
-GET {{HostAddress}}/stream-with-metadata
-
-###
-
-# --- Controllers ---
-GET {{HostAddress}}/Files/stream-with-metadata
-
-###
-### --- Range requests and conditional responses ---
-###
+### --- Range requests ---
 
 ### Full request - returns 200 OK with ETag and Last-Modified headers
 GET {{HostAddress}}/video/demo

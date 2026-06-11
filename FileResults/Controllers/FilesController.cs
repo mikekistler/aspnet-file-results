@@ -14,48 +14,30 @@ public class FilesController : ControllerBase
         _env = env;
     }
 
-    // Basic file download (equivalent to Results.File("data.bin") in Minimal APIs)
-    [HttpGet("download")]
-    public VirtualFileResult Download()
-    {
-        return File("data.bin", "application/octet-stream");
-    }
+    // Examples of different File result types
 
-    // Returning byte content directly
     [HttpGet("report")]
     public FileContentResult Report()
     {
+        // File() with a byte[] returns a FileContentResult
         byte[] pdf = GenerateReport();
         return File(pdf, "application/pdf", "report.pdf");
     }
 
-    // With [Produces] — OpenAPI shows the content type in the response
-    [HttpGet("report-with-metadata")]
-    [Produces("application/pdf")]
-    public FileContentResult ReportWithMetadata()
+    [HttpGet("download")]
+    public FileStreamResult Download()
     {
-        byte[] pdf = GenerateReport();
-        return File(pdf, "application/pdf", "report.pdf");
+        // File() with a Stream returns a FileStreamResult
+        Stream stream = new MemoryStream("Hello, World!"u8.ToArray());
+        return File(stream, "application/octet-stream");
     }
 
-    // FileStreamResult - returns a Stream as a file download
-    [HttpGet("stream")]
-    public FileStreamResult GetFileStream()
-    {
-        var path = Path.Combine(_env.ContentRootPath, "Data", "stream.txt");
-        var stream = new FileStream(path, FileMode.Open, FileAccess.Read);
-        return File(stream, "text/plain", "stream.txt");
-    }
+    // Examples with OpenAPI metadata
 
-    // FileStreamResult with [Produces] for OpenAPI metadata
-    [HttpGet("stream-with-metadata")]
-    [Produces("text/plain")]
-    public FileStreamResult GetFileStreamWithMetadata()
-    {
-        var path = Path.Combine(_env.ContentRootPath, "Data", "stream.txt");
-        var stream = new FileStream(path, FileMode.Open, FileAccess.Read);
-        return File(stream, "text/plain", "stream.txt");
-    }
+
+    // Support for conditional requests
+
+    // Support for range requests
 
     private static byte[] GenerateReport()
     {

@@ -9,43 +9,23 @@ public static class FileEndpoints
 {
     public static void MapFileResults(this WebApplication app)
     {
-        // --- Example 1: Basic file download ---
-
-        app.MapGet("/download", () => Results.File("data.bin"));
-
-        // --- Example 2: Returning byte content directly ---
+        // Examples of different File result types
 
         app.MapGet("/report", () =>
         {
+            // TypedResults.File with a byte[] returns a FileContentHttpResult
             byte[] pdf = GenerateReport();
             return TypedResults.File(pdf, "application/pdf", "report.pdf");
         });
 
-        // --- Example 3: Stream-based file result ---
-
-        app.MapGet("/stream", (IWebHostEnvironment env) =>
+        app.MapGet("/download", () =>
         {
-            var path = Path.Combine(env.ContentRootPath, "Data", "stream.txt");
-            var stream = new FileStream(path, FileMode.Open, FileAccess.Read);
-            return TypedResults.File(stream, "text/plain", "stream.txt");
+            // TypedResults.File with a Stream returns a FileStreamHttpResult
+            Stream stream = new MemoryStream("Hello, World!"u8.ToArray());
+            return TypedResults.File(stream, "application/octet-stream");
         });
 
-        // --- Example 4: OpenAPI metadata ---
-
-        app.MapGet("/report-with-metadata", () =>
-        {
-            byte[] pdf = GenerateReport();
-            return TypedResults.File(pdf, "application/pdf", "report.pdf");
-        })
-        .Produces<byte[]>(StatusCodes.Status200OK, "application/pdf");
-
-        app.MapGet("/stream-with-metadata", (IWebHostEnvironment env) =>
-        {
-            var path = Path.Combine(env.ContentRootPath, "Data", "stream.txt");
-            var stream = new FileStream(path, FileMode.Open, FileAccess.Read);
-            return TypedResults.File(stream, "text/plain", "stream.txt");
-        })
-        .Produces<FileStream>(StatusCodes.Status200OK, "text/plain");
+        // Examples with OpenAPI metadata
 
         // --- Example 3: Range requests and conditional responses (from README) ---
 

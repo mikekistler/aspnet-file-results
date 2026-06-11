@@ -4,39 +4,107 @@
 
 When an API endpoint returns content other than JSON, or supports HTTP protocol features like conditional or range requests,
 ASP.NET Core provides result types that handle the necessary HTTP protocol details for you.
-These helpers are available for both Minimal APIs and controller-based APIs.
-These helpers use the term "file results", but provide functionality that can be useful more broadly than just files on disk.
+These result types are available for both Minimal APIs and controller-based APIs.
+These result types use the term "file results", but provide functionality that can be useful more broadly than just files on disk.
 
-To use these helpers, the API endpoint creates and returns a file result object.
+To use these result types, the API endpoint creates and returns a file result object.
 The file result encapsulates the content to be sent, the content type, and any additional parameters like a download file name.
-For Minimal APIs, the file result object implements the `IResult` interface, and the framework calls
-`IResult.ExecuteAsync(HttpContext)` on the result object to write the response.
-For controllers, the file result object inherits from `FileResult`, and the framework calls
-`FileResult.ExecuteResultAsync(ActionContext)` to write the response.
-
-The helper sets the `Content-Type` header and, when a file name is provided, the `Content-Disposition` header.
-
-The file result helpers also handle [conditional requests] and [range requests].
-
-[conditional requests]: https://httpwg.org/specs/rfc9110.html#conditional.requests
-[range requests]: https://httpwg.org/specs/rfc9110.html#range.requests
+The result object implements a method -- `ExecuteAsync(HttpContext)` for Minimal APIs or `ExecuteResultAsync(ActionContext)` for controllers -- that the framework calls to write the response.
+This method sets the `Content-Type` header and, when a file name is provided, the `Content-Disposition` header.
+It also handles conditional request headers and range request headers when the appropriate parameters are set on the result object.
 
 **Conditional requests** allow clients to make requests whose outcome depends on whether a resource has changed. There are two families of conditional headers:
 
 - **Cache validation** (`If-None-Match`, `If-Modified-Since`) -- The client asks "has this changed?" If not, the server responds with `304 Not Modified` and no body, saving bandwidth.
 - **Preconditions** (`If-Match`, `If-Unmodified-Since`) -- The client asks "is this still the version I expect?" If not, the server responds with `412 Precondition Failed` and no body, preventing lost updates.
 
-The caller provides the current state of the resource (ETag or last modified date), and the helper determines whether to send a response body at all--returning `304 Not Modified` or `412 Precondition Failed` as appropriate.
+The caller provides the current state of the resource (ETag and/or last modified date), and the file result type determines whether to send a response body at all--returning `304 Not Modified` or `412 Precondition Failed` as appropriate.
 
 **Range requests** allow clients to request only a portion of a file rather than the entire content. A client sends a `Range` header specifying byte offsets, and the server responds with `206 Partial Content` containing just those bytes. This enables resumable downloads, parallel chunked downloads, and efficient seeking in media players.
 
 Range requests can also be conditional: the client sends an `If-Range` header containing an ETag or date alongside the `Range` header, and the server returns the partial content only if the resource hasn't changed since then. If it has changed, the server ignores the range and returns the full resource instead.
 
-In Minimal APIs, use the [`TypedResults.File`](xref:Microsoft.AspNetCore.Http.TypedResults.File%2A) and [`TypedResults.Bytes`](xref:Microsoft.AspNetCore.Http.TypedResults.Bytes%2A) methods. In controllers, use the [`ControllerBase.File`](xref:Microsoft.AspNetCore.Mvc.ControllerBase.File%2A) helper method (inherited from `ControllerBase`).
-
 ### File result types
 
-Both Minimal APIs and controllers produce file results that vary by input type:
+In Minimal APIs, the most common and recommended way to create a file result is [`TypedResults.File`](xref:Microsoft.AspNetCore.Http.TypedResults.File%2A), which accepts a `byte[]` or `Stream` and returns a [`FileContentHttpResult`](xref:Microsoft.AspNetCore.Http.HttpResults.FileContentHttpResult) or [`FileStreamHttpResult`](xref:Microsoft.AspNetCore.Http.HttpResults.FileStreamHttpResult).
+
+Alternatives include [`TypedResults.Bytes`](xref:Microsoft.AspNetCore.Http.TypedResults.Bytes%2A) for an explicit byte-array helper,
+[`TypedResults.PhysicalFile`](xref:Microsoft.AspNetCore.Http.TypedResults.PhysicalFile%2A) for serving files by absolute path, or
+[`Results.File`](xref:Microsoft.AspNetCore.Http.Results.File%2A) / [`Results.Bytes`](xref:Microsoft.AspNetCore.Http.Results.Bytes%2A) when you only need the `IResult` interface.
+
+Also note that ASP.NET Core provides [static files middleware](xref:fundamentals/static-files) that serves files relative to the web root (`wwwroot`) without requiring an explicit endpoint.
+
+```csharp
+app.MapGet("/report", () =>
+{
+    // TypedResults.File with a byte[] returns a FileContentHttpResult
+    byte[] pdf = GenerateReport();
+    return TypedResults.File(pdf, "application/pdf", "report.pdf");
+});
+
+app.MapGet("/download", () =>
+{
+    // TypedResults.File with a Stream returns a FileStreamHttpResult
+    Stream stream = new MemoryStream("Hello, World!"u8.ToArray());
+    return TypedResults.File(stream, "application/octet-stream");
+});
+```
+
+In controller-based APIs, the [`ControllerBase.File()`](xref:Microsoft.AspNetCore.Mvc.ControllerBase.File%2A) helper method accepts the same kinds of input (`byte[]`, `Stream`, virtual path, or physical path) and returns the appropriate concrete result type ([`FileContentResult`](xref:Microsoft.AspNetCore.Mvc.FileContentResult), [`FileStreamResult`](xref:Microsoft.AspNetCore.Mvc.FileStreamResult), [`VirtualFileResult`](xref:Microsoft.AspNetCore.Mvc.VirtualFileResult), or [`PhysicalFileResult`](xref:Microsoft.AspNetCore.Mvc.PhysicalFileResult)).
+
+```csharp
+[HttpGet("report")]
+public FileContentResult Report()
+{
+    // File() with a byte[] returns a FileContentResult
+    byte[] pdf = GenerateReport();
+    return File(pdf, "application/pdf", "report.pdf");
+}
+
+[HttpGet("download")]
+public FileStreamResult Download()
+{
+    // File() with a Stream returns a FileStreamResult
+    Stream stream = new MemoryStream("Hello, World!"u8.ToArray());
+    return File(stream, "application/octet-stream");
+}
+```
+
+All file result types share a common set of properties:
+
+| Property | Purpose |
+|----------|---------|
+| `ContentType` | Sets the `Content-Type` response header. |
+| `FileDownloadName` | When set, adds a `Content-Disposition: attachment; filename="..."` header, prompting the browser to save the response as a file. |
+| `LastModified` | Sets the `Last-Modified` response header. Enables `If-Modified-Since` and `If-Unmodified-Since` conditional request handling. |
+| `EntityTag` | Sets the `ETag` response header. Enables `If-None-Match` and `If-Match` conditional request handling. |
+| `EnableRangeProcessing` | When `true`, handles `Range` request headers and returns `206 Partial Content` for valid byte ranges. |
+
+The concrete file result types are:
+
+- IResult file result types:
+    - [`FileContentHttpResult`](xref:Microsoft.AspNetCore.Http.HttpResults.FileContentHttpResult) -- For content supplied as a byte array.
+    - [`FileStreamHttpResult`](xref:Microsoft.AspNetCore.Http.HttpResults.FileStreamHttpResult) -- For content supplied as a `Stream`.
+    - [`PhysicalFileHttpResult`](xref:Microsoft.AspNetCore.Http.HttpResults.PhysicalFileHttpResult) -- For content served from a physical file path on disk.
+- FileResult types for controllers:
+    - [`FileContentResult`](xref:Microsoft.AspNetCore.Mvc.FileContentResult) -- For content supplied as a byte array.
+    - [`FileStreamResult`](xref:Microsoft.AspNetCore.Mvc.FileStreamResult) -- For content supplied as a `Stream`.
+    - [`VirtualFileResult`](xref:Microsoft.AspNetCore.Mvc.VirtualFileResult) -- For content served from a virtual path relative to the web root (`wwwroot`).
+    - [`PhysicalFileResult`](xref:Microsoft.AspNetCore.Mvc.PhysicalFileResult) -- For content served from a physical file path on disk.
+
+In Minimal APIs, the file result objects do not have public constructors. Instead, use one of the following approaches:
+
+- [`TypedResults.File`](xref:Microsoft.AspNetCore.Http.TypedResults.File%2A) -- Accepts a `byte[]` or `Stream`. Returns a `FileContentHttpResult` or `FileStreamHttpResult`.
+- [`TypedResults.PhysicalFile`](xref:Microsoft.AspNetCore.Http.TypedResults.PhysicalFile%2A) -- Accepts a physical file path. Returns a `PhysicalFileHttpResult`.
+- [`TypedResults.Bytes`](xref:Microsoft.AspNetCore.Http.TypedResults.Bytes%2A) -- Accepts a `byte[]` or `ReadOnlyMemory<byte>`. Returns a `FileContentHttpResult`. Use this when you have raw bytes and want a more explicit name than `File`.
+- [`Results.File`](xref:Microsoft.AspNetCore.Http.Results.File%2A) / [`Results.Bytes`](xref:Microsoft.AspNetCore.Http.Results.Bytes%2A) -- Same as above, but return the `IResult` interface instead of the concrete type. `Results.File` also accepts a virtual path (relative to `wwwroot`).
+
+
+
+The controller `FileResult` types all have public constructors. You can `new` them directly,
+but in practice, most code uses the `ControllerBase.File()` helper instead.
+
+
 
 | Input | Minimal API result type | Controller result type |
 |-------|------------------------|----------------------|
@@ -44,21 +112,6 @@ Both Minimal APIs and controllers produce file results that vary by input type:
 | `Stream` | [`FileStreamHttpResult`](xref:Microsoft.AspNetCore.Http.HttpResults.FileStreamHttpResult) | [`FileStreamResult`](xref:Microsoft.AspNetCore.Mvc.FileStreamResult) |
 | Virtual path (relative to web root) | &mdash; | [`VirtualFileResult`](xref:Microsoft.AspNetCore.Mvc.VirtualFileResult) |
 | Physical file path | [`PhysicalFileHttpResult`](xref:Microsoft.AspNetCore.Http.HttpResults.PhysicalFileHttpResult) | [`PhysicalFileResult`](xref:Microsoft.AspNetCore.Mvc.PhysicalFileResult) |
-
-The helper methods (`TypedResults.File` / `Controller.File`) are factories: they accept your content and parameters, and return a result object. The framework then executes that result object, which handles all the HTTP response logic internally.
-
-```mermaid
-flowchart LR
-    A["Your code calls helper<br/>(TypedResults.File or Controller.File)"] --> B{Input type?}
-    B -->|"byte[]"| C[FileContentHttpResult<br/>or FileContentResult]
-    B -->|Stream| D[FileStreamHttpResult<br/>or FileStreamResult]
-    B -->|Physical path| E[PhysicalFileHttpResult<br/>or PhysicalFileResult]
-    C --> F["Framework calls ExecuteAsync"]
-    D --> F
-    E --> F
-    F --> G["Sets headers, evaluates<br/>conditions, writes response"]
-```
-The following examples demonstrate common file result scenarios. Each shows both the Minimal API and controller approach.
 
 ### Serving a file from the web root
 
