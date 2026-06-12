@@ -15,7 +15,6 @@ GET {{HostAddress}}/report
 
 GET {{HostAddress}}/download
 
-
 ### --- Controllers ---
 
 GET {{HostAddress}}/Files/report
@@ -25,6 +24,23 @@ GET {{HostAddress}}/Files/report
 GET {{HostAddress}}/Files/download
 
 ### --- OpenAPI Metadata ---
+
+# --- Minimal APIs ---
+
+GET {{HostAddress}}/image
+
+###
+
+GET {{HostAddress}}/text
+
+
+### --- Controllers ---
+
+GET {{HostAddress}}/Files/image
+
+###
+
+GET {{HostAddress}}/Files/text
 
 ### --- Conditional requests ---
 

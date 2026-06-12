@@ -9,7 +9,7 @@ public static class FileEndpoints
 {
     public static void MapFileResults(this WebApplication app)
     {
-        // Examples of different File result types
+        // -------- Examples of different File result types ---------
 
         app.MapGet("/report", () =>
         {
@@ -25,9 +25,43 @@ public static class FileEndpoints
             return TypedResults.File(stream, "application/octet-stream");
         });
 
-        // Examples with OpenAPI metadata
+        // -------- Examples with OpenAPI metadata ---------
 
-        // --- Example 3: Range requests and conditional responses (from README) ---
+        app.MapGet("/image", () =>
+        {
+            // A 1x1 red pixel BMP (bitmap header + single pixel)
+            byte[] data = [0x42, 0x4D, 0x1E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                           0x1A, 0x00, 0x00, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x01, 0x00,
+                           0x01, 0x00, 0x01, 0x00, 0x18, 0x00, 0x00, 0x00, 0xFF, 0x00];
+            return TypedResults.File(data, MediaTypeNames.Image.Bmp, "pixel.bmp");
+        })
+        // Use FileContentHttpResult to produce the correct schema in OpenAPI (format: binary)
+        .Produces<FileContentHttpResult>(contentType: MediaTypeNames.Image.Bmp);
+
+        app.MapGet("/text", () =>
+        {
+            byte[] data = "Hello, World!"u8.ToArray();
+            return TypedResults.File(data, MediaTypeNames.Text.Plain);
+        })
+        // Use string as the TResponse to get a simple type: string schema in OpenAPI (no format)
+        .Produces<string>(contentType: MediaTypeNames.Text.Plain);
+
+        // -------- Support for conditional requests --------
+
+        app.MapGet("/config", () =>
+        {
+            byte[] data = File.ReadAllBytes("Data/config.json");
+            var lastModified = File.GetLastWriteTimeUtc("Data/config.json");
+            var etag = new EntityTagHeaderValue($"\"{Convert.ToHexString(SHA256.HashData(data))}\"");
+
+            return TypedResults.File(
+                data,
+                contentType: MediaTypeNames.Application.Json,
+                lastModified: lastModified,
+                entityTag: etag);
+        });
+
+        // -------- Support for range requests --------
 
         app.MapGet("/video/{id}", (string id) =>
         {
@@ -45,6 +79,12 @@ public static class FileEndpoints
         .Produces<byte[]>(StatusCodes.Status200OK, "video/mp4");
     }
 
+    private static byte[] GenerateReport()
+    {
+        // Simulated PDF content for demonstration
+        return System.Text.Encoding.UTF8.GetBytes("%PDF-1.4 simulated report content");
+    }
+
     private static (byte[] bytes, DateTimeOffset lastWriteTime) GetVideo(string id)
     {
         // Simulated video content for demonstration
@@ -54,9 +94,4 @@ public static class FileEndpoints
         return (bytes, lastWriteTime);
     }
 
-    private static byte[] GenerateReport()
-    {
-        // Simulated PDF content for demonstration
-        return System.Text.Encoding.UTF8.GetBytes("%PDF-1.4 simulated report content");
-    }
 }

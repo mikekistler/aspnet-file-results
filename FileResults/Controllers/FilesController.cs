@@ -7,14 +7,7 @@ namespace FileResults.Controllers;
 [Route("[controller]")]
 public class FilesController : ControllerBase
 {
-    private readonly IWebHostEnvironment _env;
-
-    public FilesController(IWebHostEnvironment env)
-    {
-        _env = env;
-    }
-
-    // Examples of different File result types
+    // -------- Examples of different File result types ---------
 
     [HttpGet("report")]
     public FileContentResult Report()
@@ -32,12 +25,31 @@ public class FilesController : ControllerBase
         return File(stream, "application/octet-stream");
     }
 
-    // Examples with OpenAPI metadata
+    // -------- Examples with OpenAPI metadata ---------
 
+    [HttpGet("image")]
+    // Use FileContentResult to produce the correct schema in OpenAPI (format: binary)
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, MediaTypeNames.Image.Bmp)]
+    public FileContentResult Image()
+    {
+        // A 1x1 red pixel BMP (bitmap header + single pixel)
+        byte[] data = [0x42, 0x4D, 0x1E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                       0x1A, 0x00, 0x00, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x01, 0x00,
+                       0x01, 0x00, 0x01, 0x00, 0x18, 0x00, 0x00, 0x00, 0xFF, 0x00];
+        return File(data, "image/bmp", "pixel.bmp");
+    }
 
-    // Support for conditional requests
+    [HttpGet("text")]
+    [ProducesResponseType<string>(StatusCodes.Status200OK, MediaTypeNames.Text.Plain)]
+    public FileContentResult Text()
+    {
+        byte[] data = "Hello, World!"u8.ToArray();
+        return File(data, "text/plain");
+    }
 
-    // Support for range requests
+    // -------- Support for conditional requests ---------
+
+    // -------- Support for range requests ---------
 
     private static byte[] GenerateReport()
     {

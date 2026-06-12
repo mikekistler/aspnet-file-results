@@ -4,25 +4,14 @@
 
 When an API endpoint returns content other than JSON, or supports HTTP protocol features like conditional or range requests,
 ASP.NET Core provides result types that handle the necessary HTTP protocol details for you.
-These result types are available for both Minimal APIs and controller-based APIs.
-These result types use the term "file results", but provide functionality that can be useful more broadly than just files on disk.
+These result types are referred to as "file results", but provide functionality that can be useful more broadly than just files on disk.
+There are file result types for both Minimal APIs and controller-based APIs, and they share a common underlying implementation and behavior.
 
-To use these result types, the API endpoint creates and returns a file result object.
-The file result encapsulates the content to be sent, the content type, and any additional parameters like a download file name.
+To access this functionality, the API endpoint creates and returns a file result object - an instance of one of these file result types.
+The file result object encapsulates the content to be sent, the content type, and any additional parameters like a download file name.
 The result object implements a method -- `ExecuteAsync(HttpContext)` for Minimal APIs or `ExecuteResultAsync(ActionContext)` for controllers -- that the framework calls to write the response.
 This method sets the `Content-Type` header and, when a file name is provided, the `Content-Disposition` header.
 It also handles conditional request headers and range request headers when the appropriate parameters are set on the result object.
-
-**Conditional requests** allow clients to make requests whose outcome depends on whether a resource has changed. There are two families of conditional headers:
-
-- **Cache validation** (`If-None-Match`, `If-Modified-Since`) -- The client asks "has this changed?" If not, the server responds with `304 Not Modified` and no body, saving bandwidth.
-- **Preconditions** (`If-Match`, `If-Unmodified-Since`) -- The client asks "is this still the version I expect?" If not, the server responds with `412 Precondition Failed` and no body, preventing lost updates.
-
-The caller provides the current state of the resource (ETag and/or last modified date), and the file result type determines whether to send a response body at all--returning `304 Not Modified` or `412 Precondition Failed` as appropriate.
-
-**Range requests** allow clients to request only a portion of a file rather than the entire content. A client sends a `Range` header specifying byte offsets, and the server responds with `206 Partial Content` containing just those bytes. This enables resumable downloads, parallel chunked downloads, and efficient seeking in media players.
-
-Range requests can also be conditional: the client sends an `If-Range` header containing an ETag or date alongside the `Range` header, and the server returns the partial content only if the resource hasn't changed since then. If it has changed, the server ignores the range and returns the full resource instead.
 
 ### File result types
 
@@ -50,7 +39,9 @@ app.MapGet("/download", () =>
 });
 ```
 
-In controller-based APIs, the [`ControllerBase.File()`](xref:Microsoft.AspNetCore.Mvc.ControllerBase.File%2A) helper method accepts the same kinds of input (`byte[]`, `Stream`, virtual path, or physical path) and returns the appropriate concrete result type ([`FileContentResult`](xref:Microsoft.AspNetCore.Mvc.FileContentResult), [`FileStreamResult`](xref:Microsoft.AspNetCore.Mvc.FileStreamResult), [`VirtualFileResult`](xref:Microsoft.AspNetCore.Mvc.VirtualFileResult), or [`PhysicalFileResult`](xref:Microsoft.AspNetCore.Mvc.PhysicalFileResult)).
+In controller-based APIs, the [`ControllerBase.File()`](xref:Microsoft.AspNetCore.Mvc.ControllerBase.File%2A) helper method accepts either a `byte[]` or `Stream` and returns the appropriate concrete result type ([`FileContentResult`](xref:Microsoft.AspNetCore.Mvc.FileContentResult), [`FileStreamResult`](xref:Microsoft.AspNetCore.Mvc.FileStreamResult).
+
+Alternatives include returning a [`VirtualFileResult`](xref:Microsoft.AspNetCore.Mvc.VirtualFileResult) for files relative to the web root, or a [`PhysicalFileResult`](xref:Microsoft.AspNetCore.Mvc.PhysicalFileResult) for files by absolute path, but these are less common as the static files middleware usually handles those scenarios.
 
 ```csharp
 [HttpGet("report")]
@@ -70,157 +61,87 @@ public FileStreamResult Download()
 }
 ```
 
-All file result types share a common set of properties:
+### OpenAPI support for file results
 
-| Property | Purpose |
-|----------|---------|
-| `ContentType` | Sets the `Content-Type` response header. |
-| `FileDownloadName` | When set, adds a `Content-Disposition: attachment; filename="..."` header, prompting the browser to save the response as a file. |
-| `LastModified` | Sets the `Last-Modified` response header. Enables `If-Modified-Since` and `If-Unmodified-Since` conditional request handling. |
-| `EntityTag` | Sets the `ETag` response header. Enables `If-None-Match` and `If-Match` conditional request handling. |
-| `EnableRangeProcessing` | When `true`, handles `Range` request headers and returns `206 Partial Content` for valid byte ranges. |
+File result types don't automatically contribute response metadata to the generated OpenAPI document.
+To get a proper response description in the OpenAPI document, you must specify this metadata explicitly.
 
-The concrete file result types are:
-
-- IResult file result types:
-    - [`FileContentHttpResult`](xref:Microsoft.AspNetCore.Http.HttpResults.FileContentHttpResult) -- For content supplied as a byte array.
-    - [`FileStreamHttpResult`](xref:Microsoft.AspNetCore.Http.HttpResults.FileStreamHttpResult) -- For content supplied as a `Stream`.
-    - [`PhysicalFileHttpResult`](xref:Microsoft.AspNetCore.Http.HttpResults.PhysicalFileHttpResult) -- For content served from a physical file path on disk.
-- FileResult types for controllers:
-    - [`FileContentResult`](xref:Microsoft.AspNetCore.Mvc.FileContentResult) -- For content supplied as a byte array.
-    - [`FileStreamResult`](xref:Microsoft.AspNetCore.Mvc.FileStreamResult) -- For content supplied as a `Stream`.
-    - [`VirtualFileResult`](xref:Microsoft.AspNetCore.Mvc.VirtualFileResult) -- For content served from a virtual path relative to the web root (`wwwroot`).
-    - [`PhysicalFileResult`](xref:Microsoft.AspNetCore.Mvc.PhysicalFileResult) -- For content served from a physical file path on disk.
-
-In Minimal APIs, the file result objects do not have public constructors. Instead, use one of the following approaches:
-
-- [`TypedResults.File`](xref:Microsoft.AspNetCore.Http.TypedResults.File%2A) -- Accepts a `byte[]` or `Stream`. Returns a `FileContentHttpResult` or `FileStreamHttpResult`.
-- [`TypedResults.PhysicalFile`](xref:Microsoft.AspNetCore.Http.TypedResults.PhysicalFile%2A) -- Accepts a physical file path. Returns a `PhysicalFileHttpResult`.
-- [`TypedResults.Bytes`](xref:Microsoft.AspNetCore.Http.TypedResults.Bytes%2A) -- Accepts a `byte[]` or `ReadOnlyMemory<byte>`. Returns a `FileContentHttpResult`. Use this when you have raw bytes and want a more explicit name than `File`.
-- [`Results.File`](xref:Microsoft.AspNetCore.Http.Results.File%2A) / [`Results.Bytes`](xref:Microsoft.AspNetCore.Http.Results.Bytes%2A) -- Same as above, but return the `IResult` interface instead of the concrete type. `Results.File` also accepts a virtual path (relative to `wwwroot`).
-
-
-
-The controller `FileResult` types all have public constructors. You can `new` them directly,
-but in practice, most code uses the `ControllerBase.File()` helper instead.
-
-
-
-| Input | Minimal API result type | Controller result type |
-|-------|------------------------|----------------------|
-| `byte[]` or `ReadOnlyMemory<byte>` | [`FileContentHttpResult`](xref:Microsoft.AspNetCore.Http.HttpResults.FileContentHttpResult) | [`FileContentResult`](xref:Microsoft.AspNetCore.Mvc.FileContentResult) |
-| `Stream` | [`FileStreamHttpResult`](xref:Microsoft.AspNetCore.Http.HttpResults.FileStreamHttpResult) | [`FileStreamResult`](xref:Microsoft.AspNetCore.Mvc.FileStreamResult) |
-| Virtual path (relative to web root) | &mdash; | [`VirtualFileResult`](xref:Microsoft.AspNetCore.Mvc.VirtualFileResult) |
-| Physical file path | [`PhysicalFileHttpResult`](xref:Microsoft.AspNetCore.Http.HttpResults.PhysicalFileHttpResult) | [`PhysicalFileResult`](xref:Microsoft.AspNetCore.Mvc.PhysicalFileResult) |
-
-### Serving a file from the web root
-
-The simplest use of a file result is serving a static file by its virtual path (relative to `wwwroot`).
-
-**Minimal API:**
+In Minimal APIs, use the [`Produces<TResponse>()`](xref:Microsoft.AspNetCore.Http.OpenApiRouteHandlerBuilderExtensions.Produces)
+extension method to provide the OpenAPI metadata for the response. This metadata determines the status code, content type, and schema for the response in the OpenAPI document.
+For a file result, it's important to specify the content type (e.g. `application/pdf`) and to use an appropriate `TResponse` to get the desired schema.
+You can also specify the status code in the `Produces` extension method if it differs from the default of `200 OK`.
+Common status codes are defined in the [`StatusCodes`](xref:Microsoft.AspNetCore.Http.StatusCodes) class, and common content types are defined in the [`MediaTypeNames`](xref:System.Net.Mime.MediaTypeNames) class.
+ For example:
 
 ```csharp
-app.MapGet("/download", () => Results.File("data.bin"));
-```
-
-**Controller:**
-
-```csharp
-[HttpGet("download")]
-public VirtualFileResult Download()
+app.MapGet("/image", () =>
 {
-    return File("data.bin", "application/octet-stream");
-}
-```
-
-In the Minimal API version, `Results.File` accepts a virtual path and defaults the content type to `application/octet-stream` when none is specified. In the controller version, the `File()` helper requires an explicit content type and returns a [`VirtualFileResult`](xref:Microsoft.AspNetCore.Mvc.VirtualFileResult) that resolves the path relative to `wwwroot`. Neither approach infers the content type from the file extension -- to serve the file with the correct MIME type, pass the `contentType` parameter explicitly. Both approaches include a `Last-modified` header set to the current date and time when no `lastModified` parameter is provided. A `fileDownloadName` parameter can also be passed to add a `Content-Disposition: attachment` header, which prompts the browser to save the response as a file with the given name.
-
-### Returning byte content directly
-
-When the file content is generated or loaded in memory, pass a byte array directly. This approach is typical for dynamically generated content like reports or exports. Specify `contentType` to set the `Content-Type` header and `fileDownloadName` to set the `Content-Disposition` header so the browser downloads the response as a file with the given name.
-
-**Minimal API:**
-
-```csharp
-app.MapGet("/report", () =>
-{
-    byte[] pdf = GenerateReport();
-    return TypedResults.File(pdf, "application/pdf", "report.pdf");
-});
-```
-
-**Controller:**
-
-```csharp
-[HttpGet("report")]
-public FileContentResult Report()
-{
-    byte[] pdf = GenerateReport();
-    return File(pdf, "application/pdf", "report.pdf");
-}
-```
-
-The `contentType` parameter sets the `Content-Type` response header. The `fileDownloadName` parameter adds a `Content-Disposition: attachment; filename="report.pdf"` header, which tells the browser to save the response as a file rather than displaying it inline.
-
-Separate overloads accept a `Stream` instead of a byte array, with the same `contentType` and `fileDownloadName` parameters. This avoids buffering the entire file in memory, which is preferable for large files or content read from disk or a database. The framework disposes the stream automatically after writing the response.
-
-### OpenAPI metadata for file endpoints
-
-File result types don't automatically contribute response metadata to the generated OpenAPI document. The content type for file results is a runtime parameter, not a type-level property, so the static metadata system can't determine it from the return type alone. Without explicit metadata, the generated OpenAPI document shows only a bare 200 response with no `content` entry:
-
-```json
-"200": {
-  "description": "OK"
-}
-```
-
-To get a proper response description, add metadata explicitly.
-
-**Minimal API** -- use the [`Produces<TResponse>()`](xref:Microsoft.AspNetCore.Http.OpenApiRouteHandlerBuilderExtensions.Produces) extension method to declare the response content type:
-
-```csharp
-app.MapGet("/report-with-metadata", () =>
-{
-    byte[] pdf = GenerateReport();
-    return TypedResults.File(pdf, "application/pdf", "report.pdf");
+    // A 1x1 red pixel BMP (bitmap header + single pixel)
+    byte[] data = [0x42, 0x4D, 0x1E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                    0x1A, 0x00, 0x00, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x01, 0x00,
+                    0x01, 0x00, 0x01, 0x00, 0x18, 0x00, 0x00, 0x00, 0xFF, 0x00];
+    return TypedResults.File(data, MediaTypeNames.Image.Bmp, "pixel.bmp");
 })
-.Produces<byte[]>(StatusCodes.Status200OK, "application/pdf");
+// Use FileContentHttpResult to produce the correct schema in OpenAPI (format: binary)
+.Produces<FileContentHttpResult>(contentType: MediaTypeNames.Image.Bmp);
 ```
 
-> [!IMPORTANT]
-> You must provide a non-null response type (such as `byte[]`) in the `.Produces()` call. If the response type is `null`, the OpenAPI generator doesn't create a `content` entry even when a content type is specified. The generic form `.Produces<byte[]>(...)` is the simplest way to ensure this.
+Conceptually, `TResponse` represents the type of the response body, but the appropriate schema for a file result depends
+more on the body content than the CLR type. Therefore, it may be necessary to specify a `TResponse` that doesn't match
+the CLR type of the content in the file result in order to get the desired OpenAPI schema.
 
-**Controller** -- use the [`[Produces]`](xref:Microsoft.AspNetCore.Mvc.ProducesAttribute) attribute:
+In particular, there are three common schemas for file results:
+
+- **binary content**, such as PDFs, images, or videos, where the schema should be `type: string, format: binary`.
+<!-- Hope we can change this to IBinaryContent if #67145 is approved and implemented-->
+The recommended `TResponse` for this case is `FileContentHttpResult` or `FileStreamHttpResult`. The framework has special logic to map
+these types to the `binary` format in the OpenAPI schema.
+
+- **text content**, such as CSV or plain text. Here the schema should be simply `type: string` with no `format`. Use `string` as the `TResponse` for this case.
+
+- **base64-encoded content**, where the schema should be `type: string, format: byte`. It is uncommon to base64-encode file content in an API response, but for legacy reasons this is the schema produced when the `TResponse` is `byte[]`.
+
+In a controller-based app, use the [`[Produces]`](xref:Microsoft.AspNetCore.Mvc.ProducesAttribute) or the [`[ProducesResponseType]`](xref:Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute) attribute:
 
 ```csharp
-[HttpGet("report-with-metadata")]
-[Produces("application/pdf")]
-public FileContentResult ReportWithMetadata()
+[HttpGet("image")]
+// Use FileContentResult to produce the correct schema in OpenAPI (format: binary)
+[ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, MediaTypeNames.Image.Bmp)]
+public FileContentResult Image()
 {
-    byte[] pdf = GenerateReport();
-    return File(pdf, "application/pdf", "report.pdf");
+    // A 1x1 red pixel BMP (bitmap header + single pixel)
+    byte[] data = [0x42, 0x4D, 0x1E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                    0x1A, 0x00, 0x00, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x01, 0x00,
+                    0x01, 0x00, 0x18, 0x00, 0x00, 0x00, 0xFF, 0x00];
+    return File(data, "image/bmp", "pixel.bmp");
 }
 ```
 
-With this metadata in place, the OpenAPI document includes the content type in the response:
+As with Minimal APIs, you should choose the `Type` parameter of the `[Produces]` and `[ProducesResponseType]` attributes
+that corresponds to the desired OpenAPI schema for your file result responses:
+- **binary content** -- Use `FileContentResult` or `FileStreamResult` to get the `binary` format in the OpenAPI schema.
+- **text content** -- Use `string` to get a simple `type: string` schema.
+- **base64-encoded content** -- Use `byte[]` to get the `byte` format in the OpenAPI schema, though this is uncommon for file results.
 
-```json
-"200": {
-  "description": "OK",
-  "content": {
-    "application/pdf": {
-      "schema": {
-        "type": "string",
-        "format": "byte"
-      }
-    }
-  }
-}
-```
+### File result support for conditional requests
 
-### Range requests and conditional responses
+File results support [conditional requests](https://www.rfc-editor.org/rfc/rfc9110#section-13) when the appropriate parameters are provided.
 
-File results support HTTP range requests and conditional responses when the appropriate parameters are provided. This enables scenarios like resumable downloads and bandwidth-efficient cache validation. The parameters are the same across both Minimal APIs and controllers:
+**Conditional requests** allow clients to make requests whose outcome depends on whether a resource has changed. There are two families of conditional headers:
+
+- **Cache validation** (`If-None-Match`, `If-Modified-Since`) -- The client asks "has this changed?" If not, the server responds with `304 Not Modified` and no body, saving bandwidth.
+- **Preconditions** (`If-Match`, `If-Unmodified-Since`) -- The client asks "is this still the version I expect?" If not, the server responds with `412 Precondition Failed` and no body, preventing lost updates.
+
+To enable conditional request support for a file result, set the `lastModified` and/or `entityTag` parameters when creating the result object.
+The file result execution logic will then automatically inspect incoming conditional headers and determine whether to return the file content or a `304`/`412` response based on the provided ETag and last modified date.
+
+### File result support for range requests
+
+**Range requests** allow clients to request only a portion of a file rather than the entire content. A client sends a `Range` header specifying byte offsets, and the server responds with `206 Partial Content` containing just those bytes. This enables resumable downloads, parallel chunked downloads, and efficient seeking in media players.
+
+Range requests can also be conditional: the client sends an `If-Range` header containing an ETag or date alongside the `Range` header, and the server returns the partial content only if the resource hasn't changed since then. If it has changed, the server ignores the range and returns the full resource instead.
+
+ This enables scenarios like resumable downloads and bandwidth-efficient cache validation. The parameters are the same across both Minimal APIs and controllers:
 
 | Parameter | Purpose |
 |-----------|---------|
