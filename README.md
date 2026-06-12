@@ -125,15 +125,60 @@ that corresponds to the desired OpenAPI schema for your file result responses:
 
 ### File result support for conditional requests
 
-File results support [conditional requests](https://www.rfc-editor.org/rfc/rfc9110#section-13) when the appropriate parameters are provided.
+File results support [conditional requests](https://www.rfc-editor.org/rfc/rfc9110#section-13) for cache validation. Set the `lastModified` and/or `entityTag` parameters when creating the result object, and the framework automatically inspects incoming `If-None-Match` and `If-Modified-Since` headers. If the resource hasn't changed, the framework returns `304 Not Modified` with no body — no additional code is needed.
 
-**Conditional requests** allow clients to make requests whose outcome depends on whether a resource has changed. There are two families of conditional headers:
+| Parameter | Purpose |
+|-----------|---------|
+| `lastModified` | Sets the `Last-Modified` response header. If the client sends `If-Modified-Since` and the file hasn't changed, the framework returns `304 Not Modified` with no body. |
+| `entityTag` | Sets the `ETag` response header. If the client sends `If-None-Match` with a matching ETag, the framework returns `304 Not Modified` with no body. |
 
-- **Cache validation** (`If-None-Match`, `If-Modified-Since`) -- The client asks "has this changed?" If not, the server responds with `304 Not Modified` and no body, saving bandwidth.
-- **Preconditions** (`If-Match`, `If-Unmodified-Since`) -- The client asks "is this still the version I expect?" If not, the server responds with `412 Precondition Failed` and no body, preventing lost updates.
+> [!NOTE]
+> Precondition checks (`If-Match`, `If-Unmodified-Since`) typically require custom logic in the endpoint to verify preconditions *before* performing their function.
 
-To enable conditional request support for a file result, set the `lastModified` and/or `entityTag` parameters when creating the result object.
-The file result execution logic will then automatically inspect incoming conditional headers and determine whether to return the file content or a `304`/`412` response based on the provided ETag and last modified date.
+The following example demonstrates how to use file results to enable cache validation for a configuration endpoint.
+
+```csharp
+app.MapGet("/config", (
+    [FromHeader(Name = "If-None-Match")] string? ifNoneMatch,
+    [FromHeader(Name = "If-Modified-Since")] string? ifModifiedSince) =>
+{
+    byte[] data = File.ReadAllBytes("Data/config.json");
+    var lastModified = File.GetLastWriteTimeUtc("Data/config.json");
+    var etag = new EntityTagHeaderValue($"\"{Convert.ToHexString(SHA256.HashData(data))}\"");
+
+    return TypedResults.File(
+        data,
+        contentType: MediaTypeNames.Application.Json,
+        lastModified: lastModified,
+        entityTag: etag);
+})
+.Produces<object>(StatusCodes.Status200OK)
+.Produces(StatusCodes.Status304NotModified);
+```
+
+This example also illustrates how to document the `304 Not Modified` response in the OpenAPI document using the `Produces` extension method, and including the `if-none-match` and `if-modified-since` headers as parameters so they're included in the OpenAPI schema for the endpoint.
+
+A controller-based API can achieve the same behavior using the `File` helper method and the `[ProducesResponseType]` attribute:
+
+```csharp
+[HttpGet("config")]
+[ProducesResponseType<object>(StatusCodes.Status200OK)]
+[ProducesResponseType(StatusCodes.Status304NotModified)]
+public FileContentResult Config(
+    [FromHeader(Name = "If-None-Match")] string? ifNoneMatch,
+    [FromHeader(Name = "If-Modified-Since")] string? ifModifiedSince)
+{
+    byte[] data = System.IO.File.ReadAllBytes("Data/config.json");
+    var lastModified = System.IO.File.GetLastWriteTimeUtc("Data/config.json");
+    var etag = new EntityTagHeaderValue($"\"{ Convert.ToHexString(SHA256.HashData(data))}\"");
+
+    return File(
+        data,
+        MediaTypeNames.Application.Json,
+        lastModified: lastModified,
+        entityTag: etag);
+}
+```
 
 ### File result support for range requests
 
@@ -141,7 +186,7 @@ The file result execution logic will then automatically inspect incoming conditi
 
 Range requests can also be conditional: the client sends an `If-Range` header containing an ETag or date alongside the `Range` header, and the server returns the partial content only if the resource hasn't changed since then. If it has changed, the server ignores the range and returns the full resource instead.
 
- This enables scenarios like resumable downloads and bandwidth-efficient cache validation. The parameters are the same across both Minimal APIs and controllers:
+Set the `enableRangeProcessing` to `true` to enable range processing. and conditional responses are the same across both Minimal APIs and controllers:
 
 | Parameter | Purpose |
 |-----------|---------|

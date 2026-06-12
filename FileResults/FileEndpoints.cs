@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 using System.Net.Mime;
 using System.Security.Cryptography;
@@ -48,7 +49,9 @@ public static class FileEndpoints
 
         // -------- Support for conditional requests --------
 
-        app.MapGet("/config", () =>
+        app.MapGet("/config", (
+            [FromHeader(Name = "If-None-Match")] string? ifNoneMatch,
+            [FromHeader(Name = "If-Modified-Since")] string? ifModifiedSince) =>
         {
             byte[] data = File.ReadAllBytes("Data/config.json");
             var lastModified = File.GetLastWriteTimeUtc("Data/config.json");
@@ -59,7 +62,9 @@ public static class FileEndpoints
                 contentType: MediaTypeNames.Application.Json,
                 lastModified: lastModified,
                 entityTag: etag);
-        });
+        })
+        .Produces<object>(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status304NotModified);
 
         // -------- Support for range requests --------
 

@@ -44,10 +44,39 @@ GET {{HostAddress}}/Files/text
 
 ### --- Conditional requests ---
 
+# Full request - returns 200 OK with ETag and Last-Modified headers
+
+GET {{HostAddress}}/config
+
+{{
+  $global.configEtag = response.headers.etag;
+  $global.configLastModified = response.headers["last-modified"];
+}}
+
+###
+
+# Cache validation: If-None-Match with matching ETag - returns 304 Not Modified
+
+GET {{HostAddress}}/config
+If-None-Match: {{$global.configEtag}}
+
+###
+
+# Cache validation: If-Modified-Since with date from last GET - returns 304 Not Modified
+
+GET {{HostAddress}}/config
+If-Modified-Since: {{$global.configLastModified}}
+
+
 ### --- Range requests ---
 
+# @name getVideo
 ### Full request - returns 200 OK with ETag and Last-Modified headers
 GET {{HostAddress}}/video/demo
+
+{{
+  $global.videoEtag = response.headers.etag;
+}}
 
 ###
 
@@ -66,46 +95,6 @@ Range: bytes=5-14
 ### Invalid range - returns 416 Range Not Satisfiable
 GET {{HostAddress}}/video/demo
 Range: bytes=9999-10000
-
-###
-
-### Conditional request with If-None-Match (matching ETag) - returns 304 Not Modified
-# First make a request to /video/demo to get the ETag value, then paste it below:
-GET {{HostAddress}}/video/demo
-If-None-Match: "{{etag}}"
-
-###
-
-### Conditional request with If-None-Match (non-matching ETag) - returns 200 OK
-GET {{HostAddress}}/video/demo
-If-None-Match: "non-matching-etag-value"
-
-###
-
-### Conditional request with If-Modified-Since (file not modified) - returns 304
-GET {{HostAddress}}/video/demo
-If-Modified-Since: Mon, 16 Jun 2025 00:00:00 GMT
-
-###
-
-### Conditional request with If-Modified-Since (file was modified after) - returns 200
-GET {{HostAddress}}/video/demo
-If-Modified-Since: Sat, 14 Jun 2025 00:00:00 GMT
-
-###
-
-### Conditional range request with If-Range (matching ETag) - returns 206 Partial Content
-# Use the ETag from a prior /video/demo response:
-GET {{HostAddress}}/video/demo
-If-Range: "{{etag}}"
-Range: bytes=0-9
-
-###
-
-### Conditional range request with If-Range (non-matching ETag) - returns full 200 OK
-GET {{HostAddress}}/video/demo
-If-Range: "stale-etag-value"
-Range: bytes=0-9
 
 ###
 ### --- Controller-based file endpoints ---

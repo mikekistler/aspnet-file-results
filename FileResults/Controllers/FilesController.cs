@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 using System.Net.Mime;
+using System.Security.Cryptography;
 
 namespace FileResults.Controllers;
 
@@ -48,6 +50,24 @@ public class FilesController : ControllerBase
     }
 
     // -------- Support for conditional requests ---------
+
+    [HttpGet("config")]
+    [ProducesResponseType<object>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status304NotModified)]
+    public FileContentResult Config(
+        [FromHeader(Name = "If-None-Match")] string? ifNoneMatch,
+        [FromHeader(Name = "If-Modified-Since")] string? ifModifiedSince)
+    {
+        byte[] data = System.IO.File.ReadAllBytes("Data/config.json");
+        var lastModified = System.IO.File.GetLastWriteTimeUtc("Data/config.json");
+        var etag = new EntityTagHeaderValue($"\"{ Convert.ToHexString(SHA256.HashData(data))}\"");
+
+        return File(
+            data,
+            MediaTypeNames.Application.Json,
+            lastModified: lastModified,
+            entityTag: etag);
+    }
 
     // -------- Support for range requests ---------
 
