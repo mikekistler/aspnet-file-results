@@ -68,20 +68,20 @@ public static class FileEndpoints
 
         // -------- Support for range requests --------
 
-        app.MapGet("/video/{id}", (string id) =>
+        app.MapGet("/video/{id}", (string id,
+            [FromHeader(Name = "Range")] string? range) =>
         {
-            var (bytes, lastWriteTime) = GetVideo(id);
-            var etag = new EntityTagHeaderValue($"\"{Convert.ToHexString(SHA256.HashData(bytes))}\"");
+            var bytes = GetVideo(id);
 
             return TypedResults.File(
                 bytes,
                 contentType: "video/mp4",
                 fileDownloadName: "video.mp4",
-                enableRangeProcessing: true,
-                lastModified: lastWriteTime,
-                entityTag: etag);
+                enableRangeProcessing: true);
         })
-        .Produces<byte[]>(StatusCodes.Status200OK, "video/mp4");
+        .Produces<FileContentHttpResult>(StatusCodes.Status200OK, "video/mp4")
+        .Produces<FileContentHttpResult>(StatusCodes.Status206PartialContent, "video/mp4")
+        .Produces(StatusCodes.Status416RangeNotSatisfiable);
     }
 
     private static byte[] GenerateReport()
@@ -90,13 +90,11 @@ public static class FileEndpoints
         return System.Text.Encoding.UTF8.GetBytes("%PDF-1.4 simulated report content");
     }
 
-    private static (byte[] bytes, DateTimeOffset lastWriteTime) GetVideo(string id)
+    private static byte[] GetVideo(string id)
     {
         // Simulated video content for demonstration
         var content = $"Simulated video content for id={id}";
-        var bytes = System.Text.Encoding.UTF8.GetBytes(content);
-        var lastWriteTime = new DateTimeOffset(2025, 6, 15, 10, 30, 0, TimeSpan.Zero);
-        return (bytes, lastWriteTime);
+        return System.Text.Encoding.UTF8.GetBytes(content);
     }
 
 }

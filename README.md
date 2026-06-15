@@ -186,82 +186,50 @@ public FileContentResult Config(
 
 Range requests can also be conditional: the client sends an `If-Range` header containing an ETag or date alongside the `Range` header, and the server returns the partial content only if the resource hasn't changed since then. If it has changed, the server ignores the range and returns the full resource instead.
 
-Set the `enableRangeProcessing` to `true` to enable range processing. and conditional responses are the same across both Minimal APIs and controllers:
-
-| Parameter | Purpose |
-|-----------|---------|
-| `enableRangeProcessing` | When `true`, the endpoint handles `Range` request headers. Returns `206 Partial Content` with the requested byte range, or `416 Range Not Satisfiable` if the range is invalid. |
-| `lastModified` | Sets the `Last-Modified` response header. If the client sends an `If-Modified-Since` header and the file hasn't changed, the framework returns `304 Not Modified` with no body. If the client sends an `If-Unmodified-Since` header and the file *has* changed, the framework returns `412 Precondition Failed`. |
-| `entityTag` | Sets the `ETag` response header. If the client sends an `If-None-Match` header with a matching ETag, the framework returns `304 Not Modified`. If the client sends an `If-Match` header and the ETag doesn't match, the framework returns `412 Precondition Failed`. Also enables conditional range requests via the `If-Range` header. |
-
-The following example enables range processing and conditional responses for a video streaming endpoint.
+Set `enableRangeProcessing` to `true` to enable range processing. The following example enables range processing for a video streaming endpoint, and documents the additional response types in the OpenAPI metadata.
 
 **Minimal API:**
 
 ```csharp
-app.MapGet("/video/{id}", (string id) =>
+app.MapGet("/video/{id}", (string id,
+    [FromHeader(Name = "Range")] string? range) =>
 {
-    var (bytes, lastWriteTime) = GetVideo(id);
-    var etag = new EntityTagHeaderValue($"\"{Convert.ToHexString(SHA256.HashData(bytes))}\"");
+    var bytes = GetVideo(id);
 
     return TypedResults.File(
         bytes,
         contentType: "video/mp4",
         fileDownloadName: "video.mp4",
-        enableRangeProcessing: true,
-        lastModified: lastWriteTime,
-        entityTag: etag);
-});
+        enableRangeProcessing: true);
+})
+.Produces<byte[]>(StatusCodes.Status200OK, "video/mp4")
+.Produces(StatusCodes.Status206PartialContent)
+.Produces(StatusCodes.Status416RangeNotSatisfiable);
 ```
 
 **Controller:**
 
 ```csharp
 [HttpGet("video/{id}")]
-public IActionResult GetVideo(string id)
+[ProducesResponseType<byte[]>(StatusCodes.Status200OK, "video/mp4")]
+[ProducesResponseType(StatusCodes.Status206PartialContent)]
+[ProducesResponseType(StatusCodes.Status416RangeNotSatisfiable)]
+public FileContentResult Video(string id,
+    [FromHeader(Name = "Range")] string? range)
 {
-    var (bytes, lastWriteTime) = LoadVideo(id);
-    var etag = new EntityTagHeaderValue($"\"{Convert.ToHexString(SHA256.HashData(bytes))}\"");
+    var bytes = GetVideo(id);
 
     return File(
         bytes,
         contentType: "video/mp4",
         fileDownloadName: "video.mp4",
-        enableRangeProcessing: true,
-        lastModified: lastWriteTime,
-        entityTag: etag);
+        enableRangeProcessing: true);
 }
 ```
 
 With this configuration, the framework automatically handles the following HTTP interactions:
 
-* **Full request** &mdash; Returns `200 OK` with the complete file, plus `ETag` and `Last-Modified` headers.
+* **Full request** &mdash; Returns `200 OK` with the complete file.
 * **Range request** (`Range: bytes=0-1023`) &mdash; Returns `206 Partial Content` with the `Content-Range` header and only the requested bytes.
-* **Conditional request** (`If-None-Match: "<etag>"`) &mdash; Returns `304 Not Modified` if the ETag matches. No response body is sent.
-* **Precondition check** (`If-Match: "<etag>"`) &mdash; Returns `412 Precondition Failed` if the ETag doesn't match. No response body is sent.
-* **Precondition check** (`If-Unmodified-Since: <date>`) &mdash; Returns `412 Precondition Failed` if the file has been modified since the given date.
-* **Conditional range request** (`If-Range: "<etag>"` + `Range: bytes=...`) &mdash; Returns the partial content only if the ETag still matches. Otherwise returns the full file.
 * **Invalid range** &mdash; Returns `416 Range Not Satisfiable`.
-
-### How file results execute
-
-When the framework receives a request for an endpoint that returns a file result, it executes the result object. During execution, the file result:
-
-1. Inspects the request headers (`If-Match`, `If-Unmodified-Since`, `If-None-Match`, `If-Modified-Since`, `Range`, `If-Range`).
-1. Determines the appropriate status code (`200`, `206`, `304`, `412`, or `416`).
-1. Sets response headers (`Content-Type`, `Content-Range`, `Content-Disposition`, `ETag`, `Last-Modified`).
-1. Writes the file content (or the appropriate byte slice for range requests) to the response body. For `304` responses, no body is written.
-
-This logic is handled internally by the framework. You don't need to parse range headers or implement conditional response logic yourself.
-
-In Minimal APIs, the framework calls [`ExecuteAsync`](xref:Microsoft.AspNetCore.Http.IResult.ExecuteAsync%2A) on the result object. In controllers, the framework calls [`ExecuteResultAsync`](xref:Microsoft.AspNetCore.Mvc.FileResult.ExecuteResultAsync%2A) on the `FileResult`, but the underlying behavior is the same.
-
-### Benefits of file result helpers
-
-The file result types provide:
-
-* **Automatic HTTP protocol handling** &mdash; Range requests, conditional responses, and content-disposition headers are handled by the framework without custom code.
-* **Strong typing** &mdash; In Minimal APIs, the concrete return type (`FileContentHttpResult` or `FileStreamHttpResult`) enables compile-time type safety when using `Results<T1, T2>` union types. In controllers, the concrete types (`FileContentResult`, `FileStreamResult`, etc.) enable similar type safety.
-* **Testability** &mdash; Unit tests can inspect properties like `ContentType`, `FileContents`, `FileDownloadName`, and `EnableRangeProcessing` directly on the result object without additional casting.
-
 

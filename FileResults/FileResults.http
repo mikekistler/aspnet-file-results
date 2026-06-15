@@ -70,23 +70,18 @@ If-Modified-Since: {{$global.configLastModified}}
 
 ### --- Range requests ---
 
-# @name getVideo
-### Full request - returns 200 OK with ETag and Last-Modified headers
+# Full request - returns 200 OK
 GET {{HostAddress}}/video/demo
-
-{{
-  $global.videoEtag = response.headers.etag;
-}}
 
 ###
 
-### Range request - returns 206 Partial Content with first 10 bytes
+# Range request - returns 206 Partial Content with first 10 bytes
 GET {{HostAddress}}/video/demo
 Range: bytes=0-9
 
 ###
 
-### Range request - returns 206 Partial Content with bytes 5-14
+# Range request - returns 206 Partial Content with bytes 5-14
 GET {{HostAddress}}/video/demo
 Range: bytes=5-14
 
@@ -96,16 +91,26 @@ Range: bytes=5-14
 GET {{HostAddress}}/video/demo
 Range: bytes=9999-10000
 
-###
-### --- Controller-based file endpoints ---
-###
+### --- Controller-based range requests ---
 
-### Controller: FileContentResult with [Produces] attribute
-GET {{HostAddress}}/Files/content
-Accept: application/octet-stream
+# Full request - returns 200 OK
+
+GET {{HostAddress}}/Files/video/demo
 
 ###
 
-### Controller: FileStreamResult
-GET {{HostAddress}}/Files/stream
-Accept: application/octet-stream
+# Range request - returns 206 Partial Content with first 10 bytes
+GET {{HostAddress}}/Files/video/demo
+Range: bytes=0-9
+
+###
+
+# Range request - returns 206 Partial Content with bytes 5-14
+GET {{HostAddress}}/Files/video/demo
+Range: bytes=5-14
+
+###
+
+### Invalid range - returns 416 Range Not Satisfiable
+GET {{HostAddress}}/Files/video/demo
+Range: bytes=9999-10000

@@ -71,9 +71,32 @@ public class FilesController : ControllerBase
 
     // -------- Support for range requests ---------
 
+    [HttpGet("video/{id}")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "video/mp4")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status206PartialContent, "video/mp4")]
+    [ProducesResponseType(StatusCodes.Status416RangeNotSatisfiable)]
+    public FileContentResult Video(string id,
+        [FromHeader(Name = "Range")] string? range)
+    {
+        var bytes = GetVideo(id);
+
+        return File(
+            bytes,
+            contentType: "video/mp4",
+            fileDownloadName: "video.mp4",
+            enableRangeProcessing: true);
+    }
+
     private static byte[] GenerateReport()
     {
         // Simulated PDF content for demonstration
         return System.Text.Encoding.UTF8.GetBytes("%PDF-1.4 simulated report content");
+    }
+
+    private static byte[] GetVideo(string id)
+    {
+        // Simulated video content for demonstration
+        var content = $"Simulated video content for id={id}";
+        return System.Text.Encoding.UTF8.GetBytes(content);
     }
 }
