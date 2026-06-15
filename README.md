@@ -39,7 +39,7 @@ app.MapGet("/download", () =>
 });
 ```
 
-In controller-based APIs, the [`ControllerBase.File()`](xref:Microsoft.AspNetCore.Mvc.ControllerBase.File%2A) helper method accepts either a `byte[]` or `Stream` and returns the appropriate concrete result type ([`FileContentResult`](xref:Microsoft.AspNetCore.Mvc.FileContentResult), [`FileStreamResult`](xref:Microsoft.AspNetCore.Mvc.FileStreamResult).
+In controller-based APIs, the [`ControllerBase.File()`](xref:Microsoft.AspNetCore.Mvc.ControllerBase.File%2A) helper method accepts either a `byte[]` or `Stream` and returns the appropriate concrete result type ([`FileContentResult`](xref:Microsoft.AspNetCore.Mvc.FileContentResult), [`FileStreamResult`](xref:Microsoft.AspNetCore.Mvc.FileStreamResult)).
 
 Alternatives include returning a [`VirtualFileResult`](xref:Microsoft.AspNetCore.Mvc.VirtualFileResult) for files relative to the web root, or a [`PhysicalFileResult`](xref:Microsoft.AspNetCore.Mvc.PhysicalFileResult) for files by absolute path, but these are less common as the static files middleware usually handles those scenarios.
 
@@ -71,7 +71,7 @@ extension method to provide the OpenAPI metadata for the response. This metadata
 For a file result, it's important to specify the content type (e.g. `application/pdf`) and to use an appropriate `TResponse` to get the desired schema.
 You can also specify the status code in the `Produces` extension method if it differs from the default of `200 OK`.
 Common status codes are defined in the [`StatusCodes`](xref:Microsoft.AspNetCore.Http.StatusCodes) class, and common content types are defined in the [`MediaTypeNames`](xref:System.Net.Mime.MediaTypeNames) class.
- For example:
+For example:
 
 ```csharp
 app.MapGet("/image", () =>
@@ -170,7 +170,7 @@ public FileContentResult Config(
 {
     byte[] data = System.IO.File.ReadAllBytes("Data/config.json");
     var lastModified = System.IO.File.GetLastWriteTimeUtc("Data/config.json");
-    var etag = new EntityTagHeaderValue($"\"{ Convert.ToHexString(SHA256.HashData(data))}\"");
+    var etag = new EntityTagHeaderValue($"\"{Convert.ToHexString(SHA256.HashData(data))}\"");
 
     return File(
         data,
@@ -184,9 +184,9 @@ public FileContentResult Config(
 
 **Range requests** allow clients to request only a portion of a file rather than the entire content. A client sends a `Range` header specifying byte offsets, and the server responds with `206 Partial Content` containing just those bytes. This enables resumable downloads, parallel chunked downloads, and efficient seeking in media players.
 
-Range requests can also be conditional: the client sends an `If-Range` header containing an ETag or date alongside the `Range` header, and the server returns the partial content only if the resource hasn't changed since then. If it has changed, the server ignores the range and returns the full resource instead.
+Range requests can also be conditional: the client sends an `If-Range` header containing an ETag or date alongside the `Range` header, and the server returns the partial content only if the resource hasn't changed since then. If it has changed, the server ignores the range and returns the full resource instead. Note that `If-Range` is only evaluated when `entityTag` or `lastModified` is also set on the file result.
 
-Set `enableRangeProcessing` to `true` to enable range processing. The following example enables range processing for a video streaming endpoint, and documents the additional response types in the OpenAPI metadata.
+Set `enableRangeProcessing` to `true` to enable range processing. The following examples enable range processing for a video streaming endpoint, and document the additional response types in the OpenAPI metadata.
 
 **Minimal API:**
 
@@ -202,8 +202,8 @@ app.MapGet("/video/{id}", (string id,
         fileDownloadName: "video.mp4",
         enableRangeProcessing: true);
 })
-.Produces<byte[]>(StatusCodes.Status200OK, "video/mp4")
-.Produces(StatusCodes.Status206PartialContent)
+.Produces<FileContentHttpResult>(StatusCodes.Status200OK, "video/mp4")
+.Produces<FileContentHttpResult>(StatusCodes.Status206PartialContent, "video/mp4")
 .Produces(StatusCodes.Status416RangeNotSatisfiable);
 ```
 
@@ -211,8 +211,8 @@ app.MapGet("/video/{id}", (string id,
 
 ```csharp
 [HttpGet("video/{id}")]
-[ProducesResponseType<byte[]>(StatusCodes.Status200OK, "video/mp4")]
-[ProducesResponseType(StatusCodes.Status206PartialContent)]
+[ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "video/mp4")]
+[ProducesResponseType<FileContentResult>(StatusCodes.Status206PartialContent, "video/mp4")]
 [ProducesResponseType(StatusCodes.Status416RangeNotSatisfiable)]
 public FileContentResult Video(string id,
     [FromHeader(Name = "Range")] string? range)
